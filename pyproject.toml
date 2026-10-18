@@ -31,14 +31,15 @@ classifiers = [
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Programming Language :: Python :: 3.15",
   "Topic :: Multimedia :: Graphics",
   "Topic :: Multimedia :: Graphics :: Graphics Conversion",
   "Topic :: Utilities",
 ]
 dependencies = [
   "packaging>=26.2",
-  "pillow>=12.3",
-  "pillow-heif>=1.4",
+  "pillow>=13",
+  "pillow-heif>=1.8.1",
 ]
 urls.Homepage = "https://github.com/lucuma13/heic2jpg"
 scripts.heic2jpg = "heic2jpg.cli:main"
