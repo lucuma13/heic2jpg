@@ -51,10 +51,13 @@ UPGRADE_COMMAND = f"uv tool upgrade {PACKAGE}"
 
 @pytest.fixture
 def enabled_env(monkeypatch):
-    """Make the notifier believe it's an interactive, non-CI run."""
+    """Make the notifier believe it's an interactive, non-CI run, on a stderr
+    that takes no colour - whatever NO_COLOR / FORCE_COLOR the host has set.
+    The colour tests stub the decision the other way themselves."""
     for var in OPT_OUT_VARS:
         monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(update_checker, "_stderr_is_interactive", lambda: True)
+    monkeypatch.setattr(update_checker, "_stderr_supports_color", lambda: False)
 
 
 class FakeResponse(io.BytesIO):
@@ -470,6 +473,8 @@ def test_stderr_is_interactive_false_when_isatty_raises(monkeypatch):
 
 
 def test_stderr_supports_color_false_when_isatty_raises(monkeypatch):
+    for var in ("NO_COLOR", "FORCE_COLOR"):  # both answer before the stream is asked
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.setattr(update_checker.sys, "stderr", _BoomStderr())
     assert update_checker._stderr_supports_color() is False
 
@@ -502,7 +507,7 @@ class _BoomReconfigureStream(_RecordingStream):
 
 
 def test_ensure_utf8_stdio_is_a_noop_off_windows(monkeypatch):
-    """On Unix the streams are already UTF-8 - leave them untouched."""
+    """On Unix the streams are already UTF-8, so leave them untouched."""
     out, err = _RecordingStream(), _RecordingStream()
     monkeypatch.setattr(update_checker.os, "name", "posix")
     monkeypatch.setattr(update_checker.sys, "stdout", out)
@@ -514,9 +519,11 @@ def test_ensure_utf8_stdio_is_a_noop_off_windows(monkeypatch):
 
 
 def test_ensure_utf8_stdio_reconfigures_both_streams_on_windows(monkeypatch):
-    """Both stdout and stderr are forced to UTF-8, never failing on an
-    unencodable character - this is what keeps non-ASCII paths readable once
-    the output is redirected to a file, a pipe, or a CI log."""
+    """
+    Both stdout and stderr are forced to UTF-8, never failing on an unencodable
+    character - this is what keeps non-ASCII paths readable once the output is
+    redirected to a file, a pipe, or a CI log.
+    """
     out, err = _RecordingStream(), _RecordingStream()
     monkeypatch.setattr(update_checker.os, "name", "nt")
     monkeypatch.setattr(update_checker.sys, "stdout", out)
@@ -538,8 +545,10 @@ def test_ensure_utf8_stdio_survives_streams_without_reconfigure(monkeypatch):
 
 
 def test_ensure_utf8_stdio_survives_a_raising_reconfigure(monkeypatch):
-    """A detached/closed stream must not break the host CLI, and a failure on
-    stdout must not stop stderr from being reconfigured."""
+    """
+    A detached/closed stream must not break the host CLI, and a failure on
+    stdout must not stop stderr from being reconfigured.
+    """
     out, err = _BoomReconfigureStream(), _RecordingStream()
     monkeypatch.setattr(update_checker.os, "name", "nt")
     monkeypatch.setattr(update_checker.sys, "stdout", out)
@@ -581,8 +590,10 @@ def test_run_with_update_check_wraps_the_body(notifier_events):
 
 
 def test_run_with_update_check_fixes_stdio_before_running_the_body(notifier_events, monkeypatch):
-    """UTF-8 stdio is established before the body runs, so the body's own
-    output benefits - not just the update hint printed afterwards."""
+    """
+    UTF-8 stdio is established before the body runs, so the body's own output
+    benefits (not just the update hint printed afterwards).
+    """
     monkeypatch.setattr(
         update_checker,
         "_ensure_utf8_stdio",
